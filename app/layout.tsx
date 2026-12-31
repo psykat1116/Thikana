@@ -1,27 +1,32 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next"
-import { Nunito } from "next/font/google";
+import { Figtree } from "next/font/google";
 
+import { site } from "@/constant/site";
+import AuthMessage from "@/components/AuthMessage";
+import Footer from "@/components/Footer";
 import Navbar from "@/components/navbar/Navbar";
+import MobileNav from "@/components/navbar/MobileNav";
 import ModalProvider from "@/provider/ModalProvider";
 import ToaterProvider from "@/provider/ToastProvider";
 import getCurrentUser from "@/actions/getCurrentUser";
 
 import "./globals.css";
 
-const nunito = Nunito({
-  weight: ["300", "400", "500", "600", "700", "800", "900", "1000"],
-  subsets: ["cyrillic", "latin", "vietnamese"],
+// The navbar depends on the session, so every page is rendered per request
+export const dynamic = "force-dynamic";
+
+const figtree = Figtree({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-figtree",
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://airbnb-psi-liart.vercel.app/"),
-  title:
-    "Airbnb | Holiday Rentals, Cabins, Beach Houses, Unique Homes & Experiences",
-  description: `Find the perfect place to stay at an amazing price in 191 countries. Belong anywhere with Airbnb.`,
-  applicationName: "Airbnb Clone",
+  metadataBase: new URL(site.url),
+  title: site.title,
+  description: site.description,
+  applicationName: site.name,
   keywords: [
-    "Airbnb Clone",
     "Holiday Rentals",
     "Cabins",
     "Beach Houses",
@@ -44,20 +49,18 @@ export const metadata: Metadata = {
   ],
   publisher: "Vercel",
   openGraph: {
-    title:
-      "Airbnb | Holiday Rentals, Cabins, Beach Houses, Unique Homes & Experiences",
-    description:
-      "Find the perfect place to stay at an amazing price in 191 countries. Belong anywhere with Airbnb.",
-    url: "https://airbnb-psi-liart.vercel.app/",
+    title: site.title,
+    description: site.description,
+    url: site.url,
     type: "website",
     locale: "en_IN",
-    siteName: "Airbnb Clone",
+    siteName: site.name,
     images: [
       {
-        url: "https://github.com/psykat1116/Airbnb/blob/master/public/OpenGraph.png?raw=true",
+        url: "/OpenGraph.png",
         width: 1200,
         height: 630,
-        alt: "Airbnb Clone",
+        alt: site.name,
       },
     ],
   },
@@ -70,15 +73,23 @@ export default async function RootLayout({
 }) {
   const currentUser = await getCurrentUser();
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={figtree.variable}
+      // Tells Next.js to jump, not scroll, to the top of a new page
+      data-scroll-behavior="smooth"
+    >
       <head>
       <script async src="https://checkout.razorpay.com/v1/checkout.js"></script>
       </head>
-      <body className={`${nunito.className}`}>
+      <body className="flex min-h-screen flex-col font-sans antialiased">
         <Navbar currentUser={currentUser} />
         <ToaterProvider />
         <ModalProvider />
-        <div className="pb-20 pt-28">{children}</div>
+        <AuthMessage isLoggedIn={!!currentUser} />
+        <main className="flex-1 pb-16">{children}</main>
+        <Footer currentUser={currentUser} />
+        <MobileNav currentUser={currentUser} />
         <Analytics />
       </body>
     </html>

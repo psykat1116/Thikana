@@ -1,22 +1,21 @@
 "use client";
 import { toast } from "react-hot-toast";
 import { signIn } from "next-auth/react";
-import { FcGoogle } from "react-icons/fc";
 import { useRouter } from "next/navigation";
-import { AiFillGithub } from "react-icons/ai";
 import { useCallback, useState } from "react";
 import { FieldValues, SubmitHandler, useForm } from "react-hook-form";
 
-import Button from "@/components/Button";
+import { site } from "@/constant/site";
 import Heading from "@/components/Heading";
 import Modal from "@/components/modals/Modal";
+import SocialLogin from "@/components/modals/SocialLogin";
 import Input from "@/components/inputs/Input";
 import useLoginModal from "@/hook/useLoginModal";
 import useRegisterModal from "@/hook/useRegisterModal";
 
 const LoginModal = () => {
   const router = useRouter();
-  const { isOpen, onClose, onOpen } = useLoginModal();
+  const { isOpen, onClose } = useLoginModal();
   const { onOpen: onRegisterOpen } = useRegisterModal();
   const [isLoading, setIsLoading] = useState(false);
   const {
@@ -38,7 +37,7 @@ const LoginModal = () => {
       redirect: false,
     }).then((callback) => {
       if (callback?.ok) {
-        toast.success("Logged in Successfully");
+        toast.success("Logged in");
         router.refresh();
         onClose();
       } else if (callback?.error) {
@@ -57,13 +56,14 @@ const LoginModal = () => {
   const bodyContent = (
     <div className="flex flex-col gap-4">
       <Heading
-        title="Welcome back to Airbnb"
-        subtitle="Continue with your account!"
+        title={`Welcome back to ${site.name}`}
+        subtitle="Log in to continue."
       />
       <Input
         id="email"
         label="Email"
         type="email"
+        autoComplete="email"
         disabled={isLoading}
         errors={errors}
         required
@@ -73,6 +73,7 @@ const LoginModal = () => {
         id="password"
         label="Password"
         type="password"
+        autoComplete="current-password"
         disabled={isLoading}
         errors={errors}
         required
@@ -82,41 +83,18 @@ const LoginModal = () => {
   );
 
   const footerContent = (
-    <div className="flex flex-col gap-4 mt-3">
-      <hr />
-      <div className="flex justify-between items-center gap-4">
-        <Button
-          outline
-          icon={FcGoogle}
-          label="Google"
-          onClick={() => signIn("google")}
-        />
-        <Button
-          outline
-          icon={AiFillGithub}
-          label="Github"
-          onClick={() => signIn("github")}
-        />
-      </div>
-      <div className="text-neutral-500 text-center mt-4 font-light">
-        <div className="justify-center flex items-center gap-2">
-          <div>First Time Using Airbnb?</div>
-          <div
-            onClick={switchModal}
-            className="text-neutral-800 cursor-pointer hover:underline"
-          >
-            Create an account
-          </div>
-        </div>
-      </div>
-    </div>
+    <SocialLogin
+      question={`First time using ${site.name}?`}
+      actionLabel="Create an account"
+      onAction={switchModal}
+    />
   );
 
   return (
     <Modal
       disabled={isLoading}
       isOpen={isOpen}
-      title="Login"
+      title="Log in"
       actionLabel="Continue"
       onClose={onClose}
       onSubmit={handleSubmit(onSumbit)}

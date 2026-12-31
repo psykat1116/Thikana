@@ -1,46 +1,61 @@
 "use client";
-import Image from "next/image";
-import { User } from "@prisma/client";
+import { useState } from "react";
+import { User } from "@/types/User";
+import { FiShare } from "react-icons/fi";
 
-import Heading from "@/components/Heading";
-import useCountries from "@/hook/useCountries";
+import { RatingSummary } from "@/types/Listing";
+import ShareModal from "@/components/modals/ShareModal";
 import HeartButton from "@/components/HeartButton";
+import ListingPhotos from "@/components/listings/ListingPhotos";
 
 interface ListingHeadProps {
   title: string;
-  imageSrc: string;
-  locationValue: string;
+  photos: string[];
   id: string;
   currentUser: User | null;
+  details: string;
+  rating?: RatingSummary;
 }
 
 const ListingHead: React.FC<ListingHeadProps> = ({
   title,
-  imageSrc,
+  photos,
   id,
-  locationValue,
   currentUser,
+  details,
+  rating,
 }) => {
-  const { getByValue } = useCountries();
-  const location = getByValue(locationValue);
+  const [isSharing, setIsSharing] = useState(false);
+
   return (
-    <>
-      <Heading
-        title={title}
-        subtitle={`${location?.region}, ${location?.label}`}
-      />
-      <div className="w-full h-[60vh] overflow-hidden rounded-xl relative">
-        <Image
-          alt="Image"
-          src={imageSrc}
-          fill
-          className="object-cover w-full"
-        />
-        <div className="absolute top-5 right-5">
-          <HeartButton listingId={id} currentUser={currentUser} />
+    <div className="flex flex-col-reverse gap-6 md:flex-col md:gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="min-w-0 break-words text-[26px] font-semibold leading-8 tracking-tight">
+          {title}
+        </h1>
+        <div className="-mr-3 flex shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsSharing(true)}
+            className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium underline hover:bg-surface"
+          >
+            <FiShare aria-hidden /> Share
+          </button>
+          <HeartButton withLabel listingId={id} currentUser={currentUser} />
         </div>
       </div>
-    </>
+      <ListingPhotos title={title} photos={photos} />
+      {isSharing && (
+        <ShareModal
+          listingId={id}
+          title={title}
+          photo={photos[0]}
+          details={details}
+          rating={rating}
+          onClose={() => setIsSharing(false)}
+        />
+      )}
+    </div>
   );
 };
 

@@ -8,6 +8,8 @@
 
 # testing
 /coverage
+/.next-test/
+/tests/results/
 
 # next.js
 /.next/

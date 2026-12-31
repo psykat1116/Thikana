@@ -1,107 +1,105 @@
 "use client";
-import Image from "next/image";
+import Link from "next/link";
 import { format } from "date-fns";
-import { BiRupee } from "react-icons/bi";
-import { useRouter } from "next/navigation";
-import { useCallback, useMemo } from "react";
-import { Listing, Reservation, User } from "@prisma/client";
+import { Reservation } from "@prisma/client";
+import { User } from "@/types/User";
 
 import Button from "@/components/Button";
+import Rating from "@/components/Rating";
+import { localDay } from "@/libs/dates";
+import { placeName } from "@/libs/places";
+import { photosOf } from "@/libs/photos";
+import { Listing, RatedListing } from "@/types/Listing";
+import { formatPrice } from "@/libs/format";
 import useCountries from "@/hook/useCountries";
 import HeartButton from "@/components/HeartButton";
+import CardPhotos from "@/components/listings/CardPhotos";
 
 interface ListingCardProps {
-  data: Listing;
+  data: RatedListing;
+  href?: string; // Where the card leads, if not to the place itself
   reservation?: Reservation & { listing: Listing };
   onAction?: (id: string) => void;
   disabled?: boolean;
   actionLabel?: string;
   actionId?: string;
   currentUser?: User | null;
+  children?: React.ReactNode; // More buttons, above the action
 }
 
 const ListingCard: React.FC<ListingCardProps> = ({
   data,
+  href = `/listing/${data.id}`,
   reservation,
   onAction,
   disabled,
   actionId = "",
   actionLabel,
   currentUser,
+  children,
 }) => {
-  const router = useRouter();
   const { getByValue } = useCountries();
   const location = getByValue(data.locationValue);
 
-  const handleCancel = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement>) => {
-      e.stopPropagation();
-      if (disabled) {
-        return;
-      }
-      onAction?.(actionId);
-    },
-    [onAction, actionId, disabled]
-  );
-
-  const price = useMemo(() => {
-    if (reservation) {
-      return reservation.totalPrice;
-    }
-    return data.price;
-  }, [reservation, data.price]);
-
-  const reservationDate = useMemo(() => {
-    if (!reservation) {
-      return null;
-    }
-    const start = new Date(reservation.startDate);
-    const end = new Date(reservation.endDate);
-
-    return `${format(start, "PP")} - ${format(end, "PP")}`;
-  }, [reservation]);
-
   return (
-    <div
-      onClick={() => router.push(`/listing/${data.id}`)}
-      className="col-span-1 cursor-pointer group"
-    >
-      =
-      <div className="flex flex-col gap-2 w-full">
-        <div className="w-full aspect-square relative overflow-hidden rounded-xl">
-          <Image
-            src={data.imageSrc}
-            alt={data.title}
-            fill
-            className="object-cover h-full w-full group-hover:scale-110 transition"
-          />
-          <div className="absolute top-3 right-3">
-            <HeartButton listingId={data.id} currentUser={currentUser} />
-          </div>
+    <article className="flex min-w-0 flex-col gap-3">
+      <div className="group relative">
+        <CardPhotos photos={photosOf(data)} />
+        <div className="mt-2.5 px-1 text-sm leading-5">
+          <h3 className="truncate font-semibold">
+            {/* The link covers the whole card; the heart sits above it */}
+            <Link
+              href={href}
+              className="after:absolute after:inset-0 after:rounded-card"
+            >
+              {data.title}
+            </Link>
+          </h3>
+          <p className="truncate text-muted">
+            {placeName(data.city, location?.label)} · {data.category}
+          </p>
+          {reservation ? (
+            <>
+              <p className="text-muted" suppressHydrationWarning>
+                {format(localDay(reservation.startDate), "d MMM")} –{" "}
+                {format(localDay(reservation.endDate), "d MMM yyyy")}
+              </p>
+              <p>
+                <span className="font-semibold">
+                  {formatPrice(reservation.totalPrice)}
+                </span>{" "}
+                total
+              </p>
+            </>
+          ) : (
+            <p className="flex justify-between gap-2 text-muted">
+              <span className="truncate">
+                <span className="font-semibold text-ink">
+                  {formatPrice(data.price)}
+                </span>{" "}
+                per night
+              </span>
+              <span className="text-ink">
+                <Rating rating={data.rating} />
+              </span>
+            </p>
+          )}
         </div>
-        <div className="font-semibold text-lg">
-          {location?.region}, {location?.label}
+        <div className="absolute right-1 top-1 z-1">
+          <HeartButton listingId={data.id} currentUser={currentUser} />
         </div>
-        <div className="font-light text-neutral-500">
-          {reservationDate || data.category}
-        </div>
-        <div className="flex flex-row items-center gap-1">
-          <div className="font-semibold flex items-center">
-            <BiRupee />
-            {price}
-          </div>
-          {!reservation && <div className="font-light">Per Night</div>}
-        </div>
-        {onAction && actionLabel && (
-          <Button
-            disabled={disabled}
-            small
-            label={actionLabel}
-            onClick={handleCancel}
-          />
-        )}
       </div>
-    </div>
+      {children}
+      {onAction && actionLabel && (
+        <Button
+          outline
+          small
+          disabled={disabled}
+          label={actionLabel}
+          onClick={() => onAction(actionId)}
+        />
+      )}
+    </article>
   );
 };
 

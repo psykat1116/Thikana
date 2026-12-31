@@ -1,58 +1,86 @@
 import { Metadata } from "next";
 
+import { site } from "@/constant/site";
 import Empty from "@/components/Empty";
 import getCurrentUser from "@/actions/getCurrentUser";
 import getListingById from "@/actions/getListingById";
-import getReservation from "@/actions/getReservation";
+import getPin from "@/actions/getPin";
+import getCoHosts from "@/actions/getCoHosts";
+import getHostStats from "@/actions/getHostStats";
+import getSimilarListings from "@/actions/getSimilarListings";
+import getReviews from "@/actions/getReviews";
+import { photosOf } from "@/libs/photos";
+import { withRatings } from "@/libs/ratings";
+import { previewOf } from "@/libs/share";
+import getBookedDates from "@/actions/getBookedDates";
 import ListingClient from "@/components/listings/ListingClient";
 
 export async function generateMetadata({
   params,
 }: {
-  params: IParams;
+  params: Promise<IParams>;
 }): Promise<Metadata> {
-  const listing = await getListingById(params);
+  const { listingId } = await params;
+  const listing = await getListingById({ listingId });
   if (!listing) {
     return {
-      title: `Airbnb | Listing Not Found`,
+      title: `${site.name} | Listing not found`,
       description: `Listing Not Found`,
     };
   }
-  return {
-    title: `Airbnb | ${listing.title}`,
+  return previewOf({
+    title: listing.title,
     description: listing.description,
-    applicationName: "Airbnb Clone",
-    openGraph: {
-      title: `Airbnb | ${listing.title}`,
-      description: listing.description,
-      type: "website",
-      url: `https://airbnb-psi-liart.vercel.app/listing/${params.listingId}`,
-      images: [
-        {
-          url: listing.imageSrc,
-          alt: listing.title,
-        },
-      ],
-      siteName: "Airbnb Clone",
-      locale: "en_IN",
-    },
-  };
+    path: `/listing/${listing.id}`,
+    photo: photosOf(listing)[0],
+  });
 }
 
 interface IParams {
   listingId?: string;
 }
 
-const Page = async ({ params }: { params: IParams }) => {
-  const listing = await getListingById(params);
-  const reservations = await getReservation(params);
+const Page = async ({ params }: { params: Promise<IParams> }) => {
+  const { listingId } = await params;
+  const listing = await getListingById({ listingId });
+  if (!listing)
+    return (
+      <Empty
+        title="This place isn’t available"
+        subtitle="It may have been removed by the host."
+        action="explore"
+      />
+    );
   const currentUser = await getCurrentUser();
-  if (!listing) return <Empty />;
+  const [
+    [rated],
+    reviews,
+    hostStats,
+    coHosts,
+    similar,
+    bookedDates,
+    location,
+  ] = await Promise.all([
+    withRatings([listing]),
+    getReviews(listing.id),
+    getHostStats(listing.userId),
+    getCoHosts(listing.userId),
+    getSimilarListings(listing),
+    getBookedDates(listingId),
+    getPin(listing.id, currentUser?.id),
+  ]);
   return (
     <ListingClient
-      listing={listing}
+      listing={rated}
+      // Opening another place starts with fresh dates
+      key={listing.id}
+      reviews={reviews}
+      hostStats={hostStats}
+      coHosts={coHosts}
+      similar={similar}
+      location={location}
       currentUser={currentUser}
-      reservations={reservations}
+      bookedDates={bookedDates}
     />
   );
 };

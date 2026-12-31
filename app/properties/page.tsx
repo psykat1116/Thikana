@@ -7,20 +7,14 @@ const Page = async () => {
   const currentUser = await getCurrentUser();
   if (!currentUser)
     return (
-      <Empty
-        title="401 Unauthorized"
-        subtitle="Please Login to Authorise Yourself"
-      />
+      <Empty title="Log in to see your listings" subtitle="You need an account for this page." action="login" />
     );
   const listings = await getListings({
     userId: currentUser.id,
   });
   if (listings.length === 0) {
     return (
-      <Empty
-        title="No Properties Found"
-        subtitle="Looked Like you have no properties"
-      />
+      <Empty title="No listings yet" subtitle="Choose “Become a host” to list your first place." />
     );
   }
   return <PropertyClient currentUser={currentUser} listings={listings} />;

@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import prisma from "@/libs/prismadb";
+import type { PrismaClient } from "@prisma/client";
 import NextAuth, { AuthOptions } from "next-auth";
 import GithubProvider from "next-auth/providers/github";
 import GoogleProvider from "next-auth/providers/google";
@@ -7,7 +8,8 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import CredentialsProvider from "next-auth/providers/credentials";
 
 export const authOptions: AuthOptions = {
-  adapter: PrismaAdapter(prisma),
+  // The adapter never reads the password hash that our client leaves out
+  adapter: PrismaAdapter(prisma as unknown as PrismaClient),
   providers: [
     GithubProvider({
       clientId: process.env.GITHUB_ID || "",
@@ -32,6 +34,7 @@ export const authOptions: AuthOptions = {
           where: {
             email: credentials.email,
           },
+          omit: { hashedPassword: false },
         });
 
         if (!user || !user.hashedPassword) {
@@ -40,7 +43,7 @@ export const authOptions: AuthOptions = {
 
         const isCorrect = await bcrypt.compare(
           credentials.password,
-          user.hashedPassword
+          user.hashedPassword,
         );
 
         if (!isCorrect) {

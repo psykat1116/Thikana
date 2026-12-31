@@ -1,51 +1,53 @@
 "use client";
-import { useCallback } from "react";
-import { AiOutlineMinus, AiOutlinePlus } from "react-icons/ai";
+import { FiMinus, FiPlus } from "react-icons/fi";
 
-interface CounterPros {
+interface CounterProps {
   title: string;
-  substitle: string;
+  subtitle: string;
   value: number;
+  min?: number;
+  emptyLabel?: string; // Shown instead of 0
   onChange: (value: number) => void;
 }
 
-const Counter: React.FC<CounterPros> = ({
+const step =
+  "flex size-11 items-center justify-center rounded-full border border-neutral-400 text-muted transition hover:border-ink hover:text-ink disabled:cursor-not-allowed disabled:opacity-30";
+
+const Counter: React.FC<CounterProps> = ({
   title,
-  substitle,
+  subtitle,
   value,
+  min = 1,
+  emptyLabel = "Any",
   onChange,
 }) => {
-  const onAdd = useCallback(() => {
-    onChange(value + 1);
-  }, [onChange, value]);
-
-  const onSub = useCallback(() => {
-    if (value === 1) {
-      return;
-    }
-    onChange(value - 1);
-  }, [onChange, value]);
-
   return (
-    <div className="flex flex-row items-center justify-between">
-      <div className="flex flex-col">
+    <div className="flex items-center justify-between gap-4">
+      <div>
         <div className="font-medium">{title}</div>
-        <div className="font-light text-gray-600">{substitle}</div>
+        <div className="text-sm text-muted">{subtitle}</div>
       </div>
-      <div className="flex items-center gap-4">
-        <div
-          className="w-10 h-10 rounded-full border border-neutral-400 flex items-center justify-center text-neutral-600 cursor-pointer hover:opacity-80 transition"
-          onClick={onSub}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className={step}
+          disabled={value <= min}
+          aria-label={`Fewer ${title.toLowerCase()}`}
+          onClick={() => onChange(value - 1)}
         >
-          <AiOutlineMinus />
-        </div>
-        <div className="font-light text-xl text-neutral-600">{value}</div>
-        <div
-          className="w-10 h-10 rounded-full border border-neutral-400 flex items-center justify-center text-neutral-600 cursor-pointer hover:opacity-80 transition"
-          onClick={onAdd}
+          <FiMinus />
+        </button>
+        <span className="w-9 text-center tabular-nums" aria-live="polite">
+          {value || emptyLabel}
+        </span>
+        <button
+          type="button"
+          className={step}
+          aria-label={`More ${title.toLowerCase()}`}
+          onClick={() => onChange(value + 1)}
         >
-          <AiOutlinePlus />
-        </div>
+          <FiPlus />
+        </button>
       </div>
     </div>
   );

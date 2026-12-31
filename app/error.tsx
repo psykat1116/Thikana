@@ -10,7 +10,7 @@ const Error: React.FC<ErrorProps> = ({ error }) => {
   useEffect(() => {
     console.error(error);
   }, [error]);
-  return <Empty title="Oops!" subtitle="Something Went Wrong" />;
+  return <Empty title="Something went wrong" subtitle="Please refresh the page to try again." />;
 };
 
 export default Error;

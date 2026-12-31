@@ -19,7 +19,6 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ reservationId }) => {
     await axios
       .get(`/api/payment/${reservationId}`)
       .then((res) => {
-        console.log(res.data);
         onOpen(res.data);
       })
       .catch((error) => {
@@ -32,9 +31,10 @@ const PaymentDetails: React.FC<PaymentDetailsProps> = ({ reservationId }) => {
 
   return (
     <Button
-      disabled={false}
+      outline
+      disabled={loading}
       small
-      label="Payment Details"
+      label="Payment details"
       onClick={handleShow}
     />
   );

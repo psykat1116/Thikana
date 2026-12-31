@@ -1,15 +1,229 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-html,
-body,
-:root {
-  height: 100%;
+@theme inline {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
 }
 
-::-webkit-scrollbar {
-  width: 0;
+@theme {
+  --color-brand: #ff385c;
+  --color-brand-strong: #db0b45;
+  --color-brand-dark: #b80a3b;
+  --color-ink: #222222;
+  --color-muted: #6a6a6a;
+  --color-line: #dddddd;
+  --color-surface: #f7f7f7;
+
+  --radius-card: 20px;
+  --shadow-pill: 0 0 0 1px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.1);
+  --shadow-panel: 0 8px 28px rgb(0 0 0 / 0.18);
+  --shadow-float: 0 6px 16px rgb(0 0 0 / 0.12);
+
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  /* For things that change place or shape: starts gently, ends softly */
+  --ease-glide: cubic-bezier(0.4, 0, 0.15, 1);
+  --animate-sheet: sheet 0.45s var(--ease-smooth);
+  --animate-fade: fade 0.25s ease-out;
+  --animate-rise: rise 0.6s var(--ease-smooth) backwards;
+  --animate-pop: pop 0.3s var(--ease-smooth);
+  --animate-step: step 0.4s var(--ease-smooth);
+  --animate-expand: expand 0.4s var(--ease-smooth);
+  --animate-shrink: shrink 0.35s var(--ease-smooth);
+  --animate-grow: grow 0.7s var(--ease-smooth);
+  --animate-toast: rise 0.35s var(--ease-smooth);
+  --animate-heart: heart 0.45s ease-out;
+
+  @keyframes sheet {
+    from {
+      opacity: 0;
+      transform: translateY(48px) scale(0.98);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.95);
+    }
+  }
+  /* Set --from to the side the content comes from */
+  @keyframes step {
+    from {
+      opacity: 0;
+      transform: translateX(var(--from, 24px));
+    }
+  }
+  /* The search pill grows into the search bar, and back */
+  @keyframes expand {
+    from {
+      opacity: 0;
+      transform: translateY(-64px) scale(0.45, 0.7);
+    }
+  }
+  @keyframes shrink {
+    from {
+      opacity: 0;
+      transform: translateY(40px) scale(1.5, 1.2);
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes heart {
+    40% {
+      transform: scale(1.35);
+    }
+    70% {
+      transform: scale(0.9);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Children appear one after another */
+@utility stagger {
+  & > * {
+    animation: var(--animate-rise);
+    animation-delay: 320ms;
+  }
+  & > :nth-child(1) {
+    animation-delay: 0ms;
+  }
+  & > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 200ms;
+  }
+  & > :nth-child(7) {
+    animation-delay: 240ms;
+  }
+  & > :nth-child(8) {
+    animation-delay: 280ms;
+  }
+}
+
+/* A light that moves over grey placeholders */
+@utility shimmer {
+  background: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgb(255 255 255 / 0.65) 50%,
+      transparent 70%
+    )
+    var(--color-neutral-200);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+/* Moving between pages: the old one fades out, then the new one fades in */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page) {
+  animation: fade 0.15s ease-in both reverse;
+}
+::view-transition-new(.page) {
+  animation: fade 0.3s ease-out 0.1s both;
+}
+::view-transition-group(.page) {
+  animation: none;
+}
+/* The top bar stays where it is */
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Keep the Tailwind v3 defaults for border color and button cursor */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::after,
+  ::before {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
 }
 
 .leaflet-bottom,
@@ -26,4 +240,44 @@ body,
 .rdrCalendarWrapper {
   width: 100% !important;
   font-size: 16px !important;
+}
+
+.rdrCalendarWrapper,
+.rdrDateDisplayWrapper {
+  background: transparent !important;
+}
+
+.rdrMonthsHorizontal .rdrMonth {
+  width: 50% !important;
+}
+
+/* With two months each one has its own title, so the shared one is extra */
+.rdrCalendarWrapper:has(> .rdrMonthsHorizontal) .rdrMonthAndYearPickers {
+  visibility: hidden;
+}
+
+/* Only show the days of the current month, and no grey block behind past days */
+.rdrDayPassive {
+  visibility: hidden;
+}
+
+.rdrDayDisabled {
+  background: transparent !important;
+}
+
+.rdrDayDisabled .rdrDayNumber span {
+  color: #b0b0b0 !important;
+  text-decoration: line-through;
+}
+
+.rdrDayNumber span {
+  font-weight: 500;
+}
+
+.rdrDayToday .rdrDayNumber span::after {
+  background: var(--color-brand) !important;
+}
+
+::-webkit-scrollbar {
+  width: 0;
 }

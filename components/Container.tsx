@@ -1,12 +1,13 @@
-"use client";
-
 interface ContainerProps {
   children: React.ReactNode;
+  className?: string;
 }
 
-const Container: React.FC<ContainerProps> = ({ children }) => {
+const Container: React.FC<ContainerProps> = ({ children, className = "" }) => {
   return (
-    <div className="max-w-[2520px] mx-auto xl:px-12 md:px-10 sm:px-2 px-4">
+    <div
+      className={`mx-auto w-full max-w-[1920px] px-6 md:px-10 xl:px-12 ${className}`}
+    >
       {children}
     </div>
   );

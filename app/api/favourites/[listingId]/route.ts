@@ -1,69 +1,36 @@
 import { NextResponse } from "next/server";
 
+import { isId } from "@/libs/input";
 import prisma from "@/libs/prismadb";
+import { setFavourite } from "@/libs/favourites";
 import getCurrentUser from "@/actions/getCurrentUser";
 
-interface IParams {
-  listingId: string;
+interface Context {
+  params: Promise<{ listingId: string }>;
 }
 
-export async function POST(request: Request, { params }: { params: IParams }) {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) {
+const change = async ({ params }: Context, saved: boolean) => {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "Please log in first" }, { status: 401 });
+  }
+
+  const { listingId } = await params;
+  if (!isId(listingId)) {
+    return NextResponse.json({ error: "Invalid listing id" }, { status: 400 });
+  }
+  if (saved && !(await prisma.listing.count({ where: { id: listingId } }))) {
     return NextResponse.json(
-      { error: "You must be logged in to favourite a listing" },
-      { status: 401 }
+      { error: "This place isn't available any more" },
+      { status: 404 }
     );
   }
 
-  const { listingId } = params;
-  if (!listingId || typeof listingId !== "string") {
-    return NextResponse.json({ error: "Invalid listing id" }, { status: 400 });
-  }
+  await setFavourite(user.id, listingId, saved);
+  return NextResponse.json({ ok: true });
+};
 
-  const favouriteIds = [...(currentUser.favouriteIds || [])];
-  favouriteIds.push(listingId);
+export const POST = (request: Request, context: Context) => change(context, true);
 
-  const user = await prisma.user.update({
-    where: {
-      id: currentUser.id,
-    },
-    data: {
-      favouriteIds,
-    },
-  });
-
-  return NextResponse.json(user);
-}
-
-export async function DELETE(
-  request: Request,
-  { params }: { params: IParams }
-) {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) {
-    return NextResponse.json(
-      { error: "You must be logged in to unfavourite a listing" },
-      { status: 401 }
-    );
-  }
-
-  const { listingId } = params;
-  if (!listingId || typeof listingId !== "string") {
-    return NextResponse.json({ error: "Invalid listing id" }, { status: 400 });
-  }
-
-  let favouriteIds = [...(currentUser.favouriteIds || [])];
-  favouriteIds = favouriteIds.filter((id) => id !== listingId);
-
-  const user = await prisma.user.update({
-    where: {
-      id: currentUser.id,
-    },
-    data: {
-      favouriteIds,
-    },
-  });
-
-  return NextResponse.json(user);
-}
+export const DELETE = (request: Request, context: Context) =>
+  change(context, false);

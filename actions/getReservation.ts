@@ -18,6 +18,7 @@ const getReservation = async (params: IParams) => {
       where: query,
       include: {
         listing: true,
+        review: true,
       },
       orderBy: {
         createdAt: "desc",

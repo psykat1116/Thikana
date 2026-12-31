@@ -1,65 +1,54 @@
 "use client";
-import { useMemo } from "react";
+import { format } from "date-fns";
+import { FiSearch } from "react-icons/fi";
 import { useSearchParams } from "next/navigation";
-import { differenceInCalendarDays } from "date-fns";
 
-import { BiSearch } from "react-icons/bi";
 import useCountries from "@/hook/useCountries";
+import { parseDay, plural } from "@/libs/format";
 import useSearchModal from "@/hook/useSearchModal";
 
-const Search = () => {
+interface SearchProps {
+  onExpand: () => void;
+}
+
+// The small search pill: opens the full search bar on desktop and a sheet on mobile
+const Search: React.FC<SearchProps> = ({ onExpand }) => {
   const { onOpen } = useSearchModal();
   const params = useSearchParams();
   const { getByValue } = useCountries();
-  const locationValue = params?.get("locationValue");
-  const startDate = params?.get("startDate");
-  const endDate = params?.get("endDate");
-  const guestCount = params?.get("guestCount");
+  const start = parseDay(params?.get("startDate"));
+  const end = parseDay(params?.get("endDate"));
+  const guests = Number(params?.get("guestCount")) || 0;
 
-  const locationLabel = useMemo(() => {
-    if (locationValue) {
-      return getByValue(locationValue as string)?.label;
-    }
-    return "Anywhere";
-  }, [getByValue, locationValue]);
-
-  const durationLabel = useMemo(() => {
-    if (startDate && endDate) {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      const days = differenceInCalendarDays(end, start);
-      return `${days} Days`;
-    }
-    return "Any Week";
-  }, [startDate, endDate]);
-
-  const guestLabel = useMemo(() => {
-    if (guestCount) {
-      return `${guestCount} Guests`;
-    }
-    return "Add Guests";
-  }, [guestCount]);
+  const where = getByValue(params?.get("locationValue") ?? "")?.label;
+  const when =
+    start && end && `${format(start, "d MMM")} – ${format(end, "d MMM")}`;
+  const who = guests > 0 && plural(guests, "guest");
+  const summary = [where, when, who].filter(Boolean).join(" · ");
 
   return (
-    <div
-      onClick={onOpen}
-      className="border w-full md:w-auto rounded-full shadow-sm transition cursor-pointer overflow-hidden"
-    >
-      <div className="flex items-center justify-between">
-        <div className="text-sm font-semibold px-6 py-4 max-sm:text-xs">
-          {locationLabel}
-        </div>
-        <div className="hidden sm:block text-sm font-semibold px-6 border-x flex-1 text-center">
-          {durationLabel}
-        </div>
-        <div className="text-sm pl-6 pr-2 text-gray-600 flex flex-row items-center gap-3">
-          <div className="hidden sm:block">{guestLabel}</div>
-          <div className="p-2 bg-rose-500 rounded-full text-white">
-            <BiSearch size={18} />
-          </div>
-        </div>
-      </div>
-    </div>
+    <>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex h-14 min-w-0 flex-1 items-center justify-center gap-2.5 rounded-full bg-white px-5 text-sm font-semibold shadow-pill md:hidden"
+      >
+        <FiSearch size={16} strokeWidth={3} className="shrink-0" aria-hidden />
+        <span className="truncate">{summary || "Start your search"}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onExpand}
+        className="hidden h-12 items-center rounded-full bg-white pl-6 pr-2 text-sm font-semibold shadow-pill transition hover:shadow-float md:flex"
+      >
+        <span className="pr-4">{where || "Anywhere"}</span>
+        <span className="border-x border-line px-4">{when || "Any time"}</span>
+        <span className="px-4">{who || "Add guests"}</span>
+        <span className="flex size-8 items-center justify-center rounded-full bg-brand-strong text-white">
+          <FiSearch size={14} strokeWidth={3} aria-hidden />
+        </span>
+      </button>
+    </>
   );
 };
 

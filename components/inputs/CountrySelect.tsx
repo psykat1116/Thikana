@@ -6,50 +6,55 @@ import useCountries from "@/hook/useCountries";
 import { CountrySelectValue } from "@/types/Country";
 
 interface CountrySelectProps {
-  value?: CountrySelectValue;
-  onChange: (value: CountrySelectValue) => void;
+  value?: CountrySelectValue | null;
+  placeholder?: string;
+  onChange: (value: CountrySelectValue | null) => void;
 }
 
-const CountrySelect: React.FC<CountrySelectProps> = ({ value, onChange }) => {
+const CountrySelect: React.FC<CountrySelectProps> = ({
+  value,
+  placeholder = "Search countries",
+  onChange,
+}) => {
   const { getAll } = useCountries();
   return (
-    <div>
-      <Select
-        placeholder="Anywhere"
-        isClearable
-        options={getAll()}
-        value={value}
-        onChange={(value) => onChange(value as CountrySelectValue)}
-        formatOptionLabel={(option: any) => (
-          <div className="flex items-center gap-3">
-            <Image
-              src={`https://flagsapi.com/${option.value}/flat/32.png`}
-              alt={option.flag}
-              height={20}
-              width={20}
-            />
-            <div>
-              {option.label},
-              <span className="text-neutral-500 ml-1">{option.region}</span>
-            </div>
+    <Select
+      instanceId="country-select"
+      aria-label="Country"
+      placeholder={placeholder}
+      isClearable
+      options={getAll()}
+      value={value ?? null}
+      onChange={(value) => onChange(value as CountrySelectValue | null)}
+      formatOptionLabel={(option) => (
+        <div className="flex items-center gap-3">
+          <Image
+            src={`https://flagsapi.com/${option.value}/flat/32.png`}
+            alt=""
+            height={20}
+            width={20}
+          />
+          <div>
+            {option.label}
+            <span className="ml-2 text-muted">{option.region}</span>
           </div>
-        )}
-        classNames={{
-          control: () => "p-3 border-2",
-          input: () => "text-lg",
-          option: () => "text-lg",
-        }}
-        theme={(theme) => ({
-          ...theme,
-          borderRadius: 6,
-          colors: {
-            ...theme.colors,
-            primary: "black",
-            primary25: "#ffe4e6",
-          },
-        })}
-      />
-    </div>
+        </div>
+      )}
+      styles={{
+        control: (base) => ({ ...base, padding: 8 }),
+        menu: (base) => ({ ...base, zIndex: 20 }),
+      }}
+      theme={(theme) => ({
+        ...theme,
+        borderRadius: 12,
+        colors: {
+          ...theme.colors,
+          primary: "#222222",
+          primary25: "#f7f7f7",
+          primary50: "#ebebeb",
+        },
+      })}
+    />
   );
 };
 

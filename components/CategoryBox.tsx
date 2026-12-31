@@ -1,60 +1,62 @@
-'use client';
+"use client";
 import qs from "query-string";
-import { useCallback } from "react";
+import Link, { useLinkStatus } from "next/link";
 import { IconType } from "react-icons";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 interface CategoryBoxProps {
   label: string;
   icon: IconType;
-  selected?: boolean;
 }
 
-const CategoryBox: React.FC<CategoryBoxProps> = ({
-  label,
-  selected,
-  icon: Icon,
-}) => {
-  const router = useRouter();
+// Grows as soon as the link is clicked, before the new results have arrived
+const Underline = ({ selected }: { selected: boolean }) => {
+  const { pending } = useLinkStatus();
+  const isActive = pending ? !selected : selected;
+  return (
+    <span
+      aria-hidden
+      className={`absolute inset-x-0 bottom-0 h-0.5 bg-ink transition duration-300 ease-smooth ${
+        isActive
+          ? "scale-x-100"
+          : "scale-x-0 opacity-30 group-hover/category:scale-x-100"
+      }`}
+    />
+  );
+};
+
+const CategoryBox: React.FC<CategoryBoxProps> = ({ label, icon: Icon }) => {
   const params = useSearchParams();
+  const selected = params?.get("category") === label;
 
-  const handleClick = useCallback(() => {
-    let currentQuery = {};
-    if (params) {
-      currentQuery = qs.parse(params.toString());
-    }
-    const updatedQuery: any = {
-      ...currentQuery,
-      category: label,
-    };
-
-    if (params?.get("category") === label) {
-      delete updatedQuery.category;
-    }
-
-    const url = qs.stringifyUrl(
-      {
-        url: "/",
-        query: updatedQuery,
-      },
-      { skipNull: true }
-    );
-
-    router.push(url);
-  }, [label, params, router]);
+  // Choosing the active category again removes the filter
+  const href = qs.stringifyUrl({
+    url: "/",
+    query: {
+      ...qs.parse(params?.toString() ?? ""),
+      category: selected ? undefined : label,
+    },
+  });
 
   return (
-    <div
-      onClick={handleClick}
-      className={`flex flex-col items-center justify-center gap-2 p-3 border-b-2 hover:text-neutral-800 transition cursor-pointer ${
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={selected ? "true" : undefined}
+      className={`group/category relative flex shrink-0 flex-col items-center gap-2 px-1 pb-3 pt-4 text-xs font-medium transition ${
         selected
-          ? "border-b-neutral-800 text-neutral-800"
-          : "border-transparent text-neutral-500"
+          ? "text-ink"
+          : "text-muted hover:text-ink"
       }`}
     >
-      <Icon size={26} />
-      <div className="font-medium text-sm">{label}</div>
-    </div>
+      <Icon
+        size={24}
+        aria-hidden
+        className="transition duration-300 ease-smooth group-hover/category:-translate-y-0.5"
+      />
+      {label}
+      <Underline selected={selected} />
+    </Link>
   );
 };
 

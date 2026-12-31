@@ -1,18 +1,17 @@
-"use client";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+
+import { site } from "@/constant/site";
+import Wordmark from "@/components/Wordmark";
 
 const Logo = () => {
-  const router = useRouter();
   return (
-    <Image
-      alt="Airbnb Logo"
-      className="hidden md:block cursor-pointer"
-      height={100}
-      width={100}
-      src="/logo.png"
-      onClick={() => router.push("/")}
-    />
+    <Link
+      href="/"
+      aria-label={`${site.name} home`}
+      className="hidden min-h-11 shrink-0 items-center justify-self-start rounded-lg text-[30px] md:flex"
+    >
+      <Wordmark />
+    </Link>
   );
 };
 

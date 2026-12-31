@@ -1,8 +1,8 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 
-import prisma from "@/libs/prismadb";
+import { isSignedBy } from "@/libs/razorpay";
 import getCurrentUser from "@/actions/getCurrentUser";
+import { confirmBooking } from "@/libs/confirmBooking";
 
 export async function POST(request: Request) {
   const currentUser = await getCurrentUser();
@@ -10,71 +10,48 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const body = await request.json();
   const {
-    listingId,
-    startDate,
-    endDate,
-    totalPrice,
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature,
-  } = body;
+    razorpay_order_id: orderId,
+    razorpay_payment_id: paymentId,
+    razorpay_signature: signature,
+  } = (await request.json().catch(() => null)) ?? {};
 
-  if (
-    !listingId ||
-    !startDate ||
-    !endDate ||
-    !totalPrice ||
-    !razorpay_order_id ||
-    !razorpay_payment_id ||
-    !razorpay_signature
-  ) {
+  if (!orderId || !paymentId || !signature) {
     return NextResponse.json({ error: "Missing fields" }, { status: 400 });
   }
-
-  const sha = crypto.createHmac("sha256", process.env.RAZORPAY_SECRET!);
-  sha.update(`${razorpay_order_id}|${razorpay_payment_id}`);
-  const digest = sha.digest("hex");
-  if (digest !== razorpay_signature) {
+  if (
+    !isSignedBy(
+      process.env.RAZORPAY_SECRET!,
+      `${orderId}|${paymentId}`,
+      signature
+    )
+  ) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
-  const listingAndReservations = await prisma.listing.update({
-    where: { id: listingId },
-    data: {
-      reservations: {
-        create: {
-          userId: currentUser.id,
-          startDate: startDate,
-          endDate: endDate,
-          totalPrice: totalPrice,
-        },
+  try {
+    const status = await confirmBooking({
+      orderId,
+      paymentId,
+      expectedUserId: currentUser.id,
+    });
+    if (status === "invalid") {
+      return NextResponse.json({ error: "Invalid order" }, { status: 400 });
+    }
+    if (status === "rejected") {
+      return NextResponse.json(
+        { error: "These dates were just booked. Your payment is being refunded." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json({ status });
+  } catch (error: any) {
+    console.log("[RESERVATION_ERROR]", paymentId, error?.error ?? error);
+    return NextResponse.json(
+      {
+        error: `We couldn't confirm your booking yet. Check your trips in a few minutes, or quote payment ${paymentId} for help.`,
       },
-    },
-  });
-
-  const reservation = await prisma.reservation.findFirst({
-    where: {
-      userId: currentUser.id,
-      listingId: listingId,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-    take: 1,
-  });
-
-  await prisma.payment.create({
-    data: {
-      userId: currentUser.id,
-      reservationId: reservation!.id,
-      paymentId: razorpay_payment_id,
-      orderId: razorpay_order_id,
-      amount: totalPrice,
-      currency: "INR",
-    },
-  });
-
-  return NextResponse.json(listingAndReservations);
+      { status: 500 }
+    );
+  }
 }

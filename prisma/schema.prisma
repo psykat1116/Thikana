@@ -21,10 +21,23 @@ model User {
   updatedAt      DateTime  @updatedAt
   favouriteIds   String[]  @db.ObjectId
 
+  // The public profile, shown under "Meet your host". All of it can be left out
+  about     String?
+  work      String?
+  livesIn   String?
+  school    String?
+  hobby     String?
+  funFact   String?
+  languages String[]
+
   accounts     Account[]
   listings     Listing[]
   reservations Reservation[]
   Payment      Payment[]
+  reviews      Review[]
+  coHosts      CoHost[]      @relation("host")
+  coHostOf     CoHost[]      @relation("coHost")
+  wishlists    Wishlist[]
 }
 
 model Account {
@@ -47,35 +60,104 @@ model Account {
 }
 
 model Listing {
-  id            String        @id @default(auto()) @map("_id") @db.ObjectId
-  userId        String        @db.ObjectId
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @db.ObjectId
   title         String
   description   String
-  imageSrc      String
+  imageSrc      String // The cover photo, always the first of images
+  images        String[] // Empty on listings made before they could have several photos
   category      String
   roomCount     Int
   bathroomCount Int
   guestCount    Int
   locationValue String
   price         Int
-  createdAt     DateTime      @default(now())
-  reservations  Reservation[]
+
+  // Details the host can leave out
+  city           String?
+  pin            Float[] // Exact spot: latitude and longitude, or empty
+  neighbourhood  String?
+  beds           Int?
+  amenities      String[]
+  checkInTime    String? // "14:00"
+  checkOutTime   String?
+  petsAllowed    Boolean?
+  smokingAllowed Boolean?
+  partiesAllowed Boolean?
+
+  // Pricing the host can leave out. libs/pricing.ts works out what a stay costs
+  weekendPrice Int? // Friday and Saturday nights
+  cleaningFee  Int? // Once per stay
+  fees         Fee[] // Other fees, named by the host
+  discounts    Discount[] // For longer stays. The best one a stay reaches counts
+
+  // Goes up with every booking and closed period, so two at once collide.
+  // Only libs/booking.ts changes it
+  version Int @default(0)
+
+  createdAt    DateTime      @default(now())
+  reservations Reservation[]
+  reviews      Review[]
+  blockedDates BlockedDate[]
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+type Fee {
+  name     String
+  amount   Int
+  perNight Boolean // Otherwise once per stay
+}
+
+type Discount {
+  nights  Int // From this many nights
+  percent Int // Off the nights, not off the fees
+}
+
+type BookedFee {
+  name   String
+  amount Int // For the whole stay
+}
+
 model Reservation {
-  id         String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId     String   @db.ObjectId
-  listingId  String   @db.ObjectId
-  startDate  DateTime
-  endDate    DateTime
-  totalPrice Int
-  createdAt  DateTime @default(now())
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String      @db.ObjectId
+  listingId   String      @db.ObjectId
+  startDate   DateTime
+  endDate     DateTime
+  totalPrice  Int
+  cleaningFee Int? // Part of the total, kept for the receipt
+  discount    Int? // Already taken off the total
+  fees        BookedFee[] // Also part of the total
+  createdAt   DateTime    @default(now())
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   listing Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
   payment Payment?
+  review  Review?
+}
+
+// Shares its id with the reservation, so a stay can only be reviewed once
+model Review {
+  id        String @id @map("_id") @db.ObjectId
+  userId    String @db.ObjectId
+  listingId String @db.ObjectId
+  rating    Int
+  comment   String
+
+  // Optional, 1 to 5 like the rating
+  cleanliness Int?
+  location    Int?
+  value       Int?
+
+  reply     String? // From the host, public
+  repliedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing     Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reservation Reservation @relation(fields: [id], references: [id], onDelete: Cascade)
 }
 
 model Payment {
@@ -92,4 +174,61 @@ model Payment {
   reservation Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
 
   @@unique([reservationId])
+}
+
+// Days a host closed. Works like a reservation: endDate is the day it opens again
+model BlockedDate {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  listingId String   @db.ObjectId
+  startDate DateTime
+  endDate   DateTime
+  createdAt DateTime @default(now())
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+// A named list of saved places. User.favouriteIds stays the list of everything saved
+model Wishlist {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId     String   @db.ObjectId
+  name       String
+  listingIds String[] @db.ObjectId
+  shareId    String? // Random, in the public link. Empty when not shared
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Someone who helps a host. They only appear on the listings after accepting
+model CoHost {
+  id        String   @id @map("_id") // "<hostId>_<userId>", so nobody is invited twice
+  hostId    String   @db.ObjectId
+  userId    String   @db.ObjectId
+  accepted  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  host User @relation("host", fields: [hostId], references: [id], onDelete: Cascade)
+  user User @relation("coHost", fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// One row per Razorpay order we have dealt with, so an order is only used once
+model BookingOrder {
+  id            String   @id @map("_id")
+  // "booked", "rejected" (the place was taken), "refunded" or "cancelled" (no refund)
+  status        String
+  paymentId     String? // Kept when a reservation and its payment are deleted
+  reservationId String?  @db.ObjectId
+  createdAt     DateTime @default(now())
+}
+
+// The order a guest already got for a request, so asking again doesn't make a
+// second one. Kept for a day
+model OrderRequest {
+  id         String   @id @map("_id") // The guest's id and the key from the browser
+  listingId  String   @db.ObjectId
+  startDate  DateTime
+  endDate    DateTime
+  totalPrice Int
+  orderId    String? // Empty while Razorpay is still being asked
+  createdAt  DateTime @default(now())
 }

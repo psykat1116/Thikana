@@ -1,12 +1,14 @@
 "use client";
-import axios from "axios";
-import toast from "react-hot-toast";
-import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
-import { Listing, Reservation, User } from "@prisma/client";
+import { useState } from "react";
+import { Reservation } from "@prisma/client";
+import { Listing } from "@/types/Listing";
+import { User } from "@/types/User";
 
+import { canCancel } from "@/libs/cancellation";
+import CancelModal from "@/components/modals/CancelModal";
 import Heading from "@/components/Heading";
 import Container from "@/components/Container";
+import ListingGrid from "@/components/listings/ListingGrid";
 import ListingCard from "@/components/listings/ListingCard";
 
 interface ReservationClientProps {
@@ -18,45 +20,41 @@ const ReservationClient: React.FC<ReservationClientProps> = ({
   reservation,
   currentUser,
 }) => {
-  const router = useRouter();
-  const [deletingId, setDeletingId] = useState("");
-
-  const onCancel = useCallback(
-    (id: string) => {
-      setDeletingId(id);
-      axios
-        .delete(`/api/reservations/${id}`)
-        .then(() => {
-          toast.success("Reservation cancelled");
-          router.refresh();
-        })
-        .catch((err) => {
-          toast.error(err?.response?.data?.message);
-        })
-        .finally(() => {
-          setDeletingId("");
-        });
-    },
-    [router]
-  );
+  const [cancelling, setCancelling] = useState<
+    (Reservation & { listing: Listing }) | null
+  >(null);
 
   return (
     <Container>
-      <Heading title="Reservations" subtitle="Booking on your properties" />
-      <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-8">
+      <div className="pb-6 pt-10">
+        <Heading
+          as="h1"
+          title="Reservations"
+          subtitle="Bookings on your places."
+        />
+      </div>
+      <ListingGrid>
         {reservation.map((item) => (
           <ListingCard
             key={item.id}
             data={item.listing}
             reservation={item}
             currentUser={currentUser}
-            disabled={deletingId === item.id}
-            onAction={onCancel}
-            actionId={item.id}
-            actionLabel="Cancel Guest Reservation"
+            onAction={
+                  canCancel(item.startDate)
+                    ? () => setCancelling(item)
+                    : undefined
+                }
+            actionLabel="Cancel reservation"
           />
         ))}
-      </div>
+      </ListingGrid>
+      {cancelling && (
+        <CancelModal byHost
+          reservation={cancelling}
+          onClose={() => setCancelling(null)}
+        />
+      )}
     </Container>
   );
 };

@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FieldValues, SubmitHandler, useForm } from "react-hook-form";
 
-import Map from "@/components/Map";
 import Heading from "@/components/Heading";
 import Input from "@/components/inputs/Input";
 import Modal from "@/components/modals/Modal";
@@ -13,26 +12,34 @@ import useRentModal from "@/hook/useRentModal";
 import Counter from "@/components/inputs/Counter";
 import { CategorieList } from "@/constant/CategorieList";
 import ImageUpload from "@/components/inputs/ImageUpload";
+import AmenitiesInput from "@/components/inputs/AmenitiesInput";
+import HouseRulesInput from "@/components/inputs/HouseRulesInput";
 import CategoryInput from "@/components/inputs/CategoryInput";
+import PricesInput from "@/components/inputs/PricesInput";
+import LocationPicker from "@/components/inputs/LocationPicker";
 import CountrySelect from "@/components/inputs/CountrySelect";
 
 enum STEPS {
   CATEGORY = 0,
   LOCATION = 1,
   INFO = 2,
-  IMAGES = 3,
-  DESCRIPTION = 4,
-  PRICE = 5,
+  AMENITIES = 3,
+  IMAGES = 4,
+  DESCRIPTION = 5,
+  RULES = 6,
+  PRICE = 7,
 }
 
 const RentModal = () => {
   const router = useRouter();
   const { isOpen, onClose } = useRentModal();
   const [step, setStep] = useState(STEPS.CATEGORY);
+  const [isForward, setIsForward] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
 
   const {
     register,
+    control,
     handleSubmit,
     setValue,
     watch,
@@ -41,12 +48,26 @@ const RentModal = () => {
   } = useForm<FieldValues>({
     defaultValues: {
       category: "",
-      localtion: null,
+      location: null,
       guestCount: 1,
       roomCount: 1,
       bathroomCount: 1,
-      imageSrc: "",
-      price: 1,
+      beds: 1,
+      city: "",
+      pin: [],
+      neighbourhood: "",
+      amenities: [],
+      checkInTime: "",
+      checkOutTime: "",
+      petsAllowed: "",
+      smokingAllowed: "",
+      partiesAllowed: "",
+      images: [],
+      price: "",
+      weekendPrice: "",
+      cleaningFee: "",
+      fees: [],
+      discounts: [],
       title: "",
       description: "",
     },
@@ -57,7 +78,15 @@ const RentModal = () => {
   const guestCount = watch("guestCount");
   const roomCount = watch("roomCount");
   const bathroomCount = watch("bathroomCount");
-  const imageSrc = watch("imageSrc");
+  const beds = watch("beds");
+  const pin = watch("pin");
+  const amenities = watch("amenities");
+  const images = watch("images");
+
+  let missing = "";
+  if (step === STEPS.CATEGORY && !category) missing = "Pick a category first";
+  if (step === STEPS.LOCATION && !location) missing = "Pick a country first";
+  if (step === STEPS.IMAGES && !images.length) missing = "Add at least one photo";
 
   const setCustomeValue = (name: string, value: any) => {
     setValue(name, value, {
@@ -68,29 +97,35 @@ const RentModal = () => {
   };
 
   const onBack = () => {
+    setIsForward(false);
     setStep((value) => value - 1);
   };
 
   const onNext = () => {
+    setIsForward(true);
     setStep((value) => value + 1);
   };
 
   const onSubmit: SubmitHandler<FieldValues> = async (data) => {
+    if (missing) {
+      toast.error(missing, { id: "missing" });
+      return;
+    }
     if (step !== STEPS.PRICE) {
       onNext();
       return;
     }
     setIsLoading(true);
     axios
-      .post("/api/listing", data)
+      .post("/api/listing", { ...data, locationValue: data.location?.value })
       .then(() => {
-        toast.success("Listing created!");
+        toast.success("Listing created");
         router.refresh();
         reset();
         setStep(STEPS.CATEGORY);
         onClose();
       })
-      .catch((error) => toast.error(error.message))
+      .catch((error) => toast.error(error.response?.data?.error ?? error.message))
       .finally(() => setIsLoading(false));
   };
 
@@ -114,7 +149,7 @@ const RentModal = () => {
         title="Which of these best describes your place?"
         subtitle="Pick a category"
       />
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[50vh] overflow-y-auto">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {CategorieList.map((item) => {
           return (
             <div key={item.label} className="col-span-1">
@@ -136,13 +171,31 @@ const RentModal = () => {
       <div className="flex flex-col gap-8">
         <Heading
           title="Where's your place located?"
-          subtitle="Help guests find your"
+          subtitle="Help guests find your place."
         />
         <CountrySelect
           value={location}
-          onChange={(value) => setCustomeValue("location", value)}
+          onChange={(value) => {
+            setCustomeValue("location", value);
+            // A pin in the old country would be wrong
+            if (value?.value !== location?.value) setCustomeValue("pin", []);
+          }}
         />
-        <Map center={location?.latlng} />
+        <Input
+          id="city"
+          label="City or area (optional)"
+          disabled={isLoading}
+          register={register}
+          errors={errors}
+        />
+        {location && (
+          <LocationPicker
+            key={location.value}
+            country={location.latlng}
+            value={pin}
+            onChange={(value) => setCustomeValue("pin", value)}
+          />
+        )}
       </div>
     );
   }
@@ -152,28 +205,62 @@ const RentModal = () => {
       <div className="flex flex-col gap-8">
         <Heading
           title="Share some basics about your place"
-          subtitle="What amenities do you have?"
+          subtitle="How much space do you have?"
         />
         <Counter
           title="Guests"
-          substitle="How many guests do you allow?"
+          subtitle="How many guests do you allow?"
           value={guestCount}
           onChange={(value) => setCustomeValue("guestCount", value)}
         />
         <hr />
         <Counter
           title="Rooms"
-          substitle="How many rooms do you have?"
+          subtitle="How many rooms do you have?"
           value={roomCount}
           onChange={(value) => setCustomeValue("roomCount", value)}
         />
         <hr />
         <Counter
+          title="Beds"
+          subtitle="How many beds are there?"
+          value={beds}
+          onChange={(value) => setCustomeValue("beds", value)}
+        />
+        <hr />
+        <Counter
           title="Bathrooms"
-          substitle="How many bathrooms do you have?"
+          subtitle="How many bathrooms do you have?"
           value={bathroomCount}
           onChange={(value) => setCustomeValue("bathroomCount", value)}
         />
+      </div>
+    );
+  }
+
+  if (step === STEPS.AMENITIES) {
+    bodyContent = (
+      <div className="flex flex-col gap-8">
+        <Heading
+          title="What does your place offer?"
+          subtitle="Choose everything guests can use. You can change this later."
+        />
+        <AmenitiesInput
+          value={amenities}
+          onChange={(value) => setCustomeValue("amenities", value)}
+        />
+      </div>
+    );
+  }
+
+  if (step === STEPS.RULES) {
+    bodyContent = (
+      <div className="flex flex-col gap-8">
+        <Heading
+          title="What are your house rules?"
+          subtitle="All optional, but guests like to know."
+        />
+        <HouseRulesInput register={register} disabled={isLoading} />
       </div>
     );
   }
@@ -182,12 +269,12 @@ const RentModal = () => {
     bodyContent = (
       <div className="flex flex-col gap-8">
         <Heading
-          title="Add a photo of your place"
-          subtitle="Show guests what your place looks like!"
+          title="Add photos of your place"
+          subtitle="Up to 10. The first one is the cover."
         />
         <ImageUpload
-          onChange={(value) => setCustomeValue("imageSrc", value)}
-          value={imageSrc}
+          onChange={(value) => setCustomeValue("images", value)}
+          value={images}
         />
       </div>
     );
@@ -198,7 +285,7 @@ const RentModal = () => {
       <div className="flex flex-col gap-8">
         <Heading
           title="How would you describe your place?"
-          subtitle="Short and sweet works best!"
+          subtitle="Short and sweet works best."
         />
         <Input
           id="title"
@@ -212,10 +299,20 @@ const RentModal = () => {
         <Input
           id="description"
           label="Description"
+          multiline
           disabled={isLoading}
           register={register}
           errors={errors}
           required
+        />
+        <hr />
+        <Input
+          id="neighbourhood"
+          label="About the neighbourhood (optional)"
+          multiline
+          disabled={isLoading}
+          register={register}
+          errors={errors}
         />
       </div>
     );
@@ -226,17 +323,13 @@ const RentModal = () => {
       <div className="flex flex-col gap-8">
         <Heading
           title="How much do you want to charge?"
-          subtitle="Enter a price per night"
+          subtitle="Only the price per night is needed. You can change everything later."
         />
-        <Input
-          id="price"
-          label="Price"
-          formatPrice
-          type="number"
-          disabled={isLoading}
+        <PricesInput
+          control={control}
           register={register}
           errors={errors}
-          required
+          disabled={isLoading}
         />
       </div>
     );
@@ -245,13 +338,22 @@ const RentModal = () => {
   return (
     <Modal
       isOpen={isOpen}
-      title="Airbnb Your Home"
+      title="Create a listing"
       onClose={onClose}
       onSubmit={handleSubmit(onSubmit)}
+      progress={(step + 1) / (STEPS.PRICE + 1)}
+      disabled={isLoading}
       actionLabel={actionLabel}
       secondaryLabel={secondaryActionLabel}
       secondaryAction={step === STEPS.CATEGORY ? undefined : onBack}
-      body={bodyContent}
+      body={
+        <div
+          key={step}
+          className={`animate-step ${isForward ? "" : "[--from:-24px]"}`}
+        >
+          {bodyContent}
+        </div>
+      }
     />
   );
 };

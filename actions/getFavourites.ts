@@ -1,4 +1,5 @@
 import prisma from "@/libs/prismadb";
+import { withRatings } from "@/libs/ratings";
 import getCurrentUser from "./getCurrentUser";
 
 const getFavourites = async () => {
@@ -14,7 +15,7 @@ const getFavourites = async () => {
         },
       },
     });
-    return favourites;
+    return withRatings(favourites);
   } catch (error: any) {
     throw new Error(error);
   }

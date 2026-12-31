@@ -1,4 +1,7 @@
+import { isId } from "@/libs/input";
 import prisma from "@/libs/prismadb";
+import { overlapping } from "@/libs/booking";
+import { withRatings } from "@/libs/ratings";
 
 export interface IListingParams {
   userId?: string;
@@ -9,70 +12,75 @@ export interface IListingParams {
   endDate?: string;
   locationValue?: string;
   category?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  sort?: string;
 }
+
+// Filters come from the URL, so they can be anything; junk is ignored
+const toNumber = (value: unknown) => {
+  const number = Number(value);
+  return number > 0 && number <= 2 ** 31 - 1 ? Math.floor(number) : undefined;
+};
+
+// The same filter twice in the URL arrives as a list
+const single = (value: unknown) =>
+  typeof value === "string" ? value : undefined;
 
 const getListings = async (params: IListingParams) => {
   try {
     const {
-      userId,
       roomCount,
       guestCount,
       bathroomCount,
-      locationValue,
       startDate,
       endDate,
-      category,
+      sort,
     } = params;
+    const category = single(params.category);
+    const locationValue = single(params.locationValue);
     let query: any = {};
-    if (userId) {
-      query.userId = userId;
+    if (isId(params.userId)) {
+      query.userId = params.userId;
     }
     if (category) {
       query.category = category;
     }
-    if (roomCount) {
-      query.roomCount = {
-        gte: +roomCount,
-      };
-    }
-    if (bathroomCount) {
-      query.bathroomCount = {
-        gte: +bathroomCount,
-      };
-    }
-    if (guestCount) {
-      query.guestCount = {
-        gte: +guestCount,
-      };
-    }
+    query.roomCount = { gte: toNumber(roomCount) };
+    query.bathroomCount = { gte: toNumber(bathroomCount) };
+    query.guestCount = { gte: toNumber(guestCount) };
     if (locationValue) {
       query.locationValue = locationValue;
     }
-    if (startDate && endDate) {
-      query.NOT = {
-        reservations: {
-          some: {
-            OR: [
-              {
-                endDate: { gte: startDate },
-                startDate: { lte: startDate },
-              },
-              {
-                startDate: { lte: endDate },
-                endDate: { gte: endDate },
-              },
-            ],
-          },
-        },
-      };
+    query.price = {
+      gte: toNumber(params.minPrice),
+      lte: toNumber(params.maxPrice),
+    };
+    const start = new Date(startDate ?? "");
+    const end = new Date(endDate ?? "");
+    if (start < end) {
+      query.reservations = { none: overlapping(start, end) };
+      query.blockedDates = { none: overlapping(start, end) };
     }
     const listings = await prisma.listing.findMany({
       where: query,
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy:
+        sort === "price_asc"
+          ? { price: "asc" }
+          : sort === "price_desc"
+            ? { price: "desc" }
+            : { createdAt: "desc" },
     });
-    return listings;
+    const rated = await withRatings(listings);
+    if (sort === "rating") {
+      // Places without reviews come last, and more reviews win a tie
+      rated.sort(
+        (a, b) =>
+          (b.rating?.average ?? 0) - (a.rating?.average ?? 0) ||
+          (b.rating?.count ?? 0) - (a.rating?.count ?? 0)
+      );
+    }
+    return rated;
   } catch (error: any) {
     throw new Error(error);
   }

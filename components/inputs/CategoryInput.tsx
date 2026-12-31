@@ -15,15 +15,17 @@ const CategoryInput: React.FC<CategoryInputProps> = ({
   onClick,
 }) => {
   return (
-    <div
+    <button
+      type="button"
+      aria-pressed={selected}
       onClick={() => onClick(label)}
-      className={`rounded-xl border-2 p-4 flex flex-col gap-3 hover:border-black transition cursor-pointer ${
-        selected ? "border-black" : "text-neutral-200"
+      className={`flex w-full flex-col gap-3 rounded-2xl p-4 text-left font-medium transition hover:ring-2 hover:ring-ink ${
+        selected ? "bg-surface ring-2 ring-ink" : "ring-1 ring-line"
       }`}
     >
-      <Icon size={30} className="text-black"/>
-      <div className="font-semibold text-black">{label}</div>
-    </div>
+      <Icon size={28} aria-hidden />
+      {label}
+    </button>
   );
 };
 

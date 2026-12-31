@@ -7,20 +7,14 @@ const Page = async () => {
   const currentUser = await getCurrentUser();
   if (!currentUser)
     return (
-      <Empty
-        title="401 Unauthorized"
-        subtitle="Please Login to Authorise Yourself"
-      />
+      <Empty title="Log in to see your trips" subtitle="You need an account for this page." action="login" />
     );
   const reservations = await getReservation({
     userId: currentUser.id,
   });
   if (reservations.length === 0) {
     return (
-      <Empty
-        title="No Trips Found"
-        subtitle="Looked Like you have not reserved trips"
-      />
+      <Empty title="No trips yet" subtitle="When you book a stay, it will show up here." action="explore" />
     );
   }
   return <TripsClient currentUser={currentUser} reservations={reservations} />;

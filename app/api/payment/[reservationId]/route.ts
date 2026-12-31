@@ -1,33 +1,30 @@
-import Razorpay from "razorpay";
 import { NextResponse } from "next/server";
 
+import { isId } from "@/libs/input";
 import prisma from "@/libs/prismadb";
+import razorpay from "@/libs/razorpay";
 import getCurrentUser from "@/actions/getCurrentUser";
-
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY!,
-  key_secret: process.env.RAZORPAY_SECRET!,
-});
 
 interface IParams {
   reservationId?: string;
 }
 
-export async function GET(req: Request, { params }: { params: IParams }) {
+export async function GET(req: Request, { params }: { params: Promise<IParams> }) {
   try {
     const user = await getCurrentUser();
     if (!user) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
-    if (!params.reservationId) {
-      return new NextResponse("Invalid Request", { status: 400 });
+    const { reservationId } = await params;
+    if (!isId(reservationId)) {
+      return new NextResponse("No Payment Details Found", { status: 404 });
     }
 
     const payment = await prisma.payment.findUnique({
       where: {
         userId: user.id,
-        reservationId: params.reservationId,
+        reservationId,
       },
     });
 
